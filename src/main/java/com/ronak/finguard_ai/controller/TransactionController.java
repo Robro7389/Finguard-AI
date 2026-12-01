@@ -36,4 +36,10 @@ public class TransactionController {
             @Valid @RequestBody DisputeRequest request) {
         return ResponseEntity.ok(transactionService.raiseDispute(transactionRef, request));
     }
+
+    @PostMapping("/test-error")
+    public ResponseEntity<TransactionResponse> createFailingTestTransaction(@Valid @RequestBody TransactionRequest request) {
+        TransactionResponse response = transactionService.createFailingTestTransaction(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
 }
