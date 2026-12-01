@@ -34,6 +34,7 @@ public class Transaction {
     @Column(nullable = false)
     private TransactionStatus status;
 
+    @Column(length = 1000)
     private String disputeReason;
 
     @Column(nullable = false, updatable = false)

@@ -1,5 +1,7 @@
 package com.ronak.finguard_ai.service;
 
+import com.ronak.finguard_ai.ai.AiDisputeDecision;
+import com.ronak.finguard_ai.ai.DisputeAiService;
 import com.ronak.finguard_ai.client.CoreBankingClient;
 import com.ronak.finguard_ai.client.SettlementStatusResponse;
 import com.ronak.finguard_ai.dto.DisputeRequest;
@@ -24,6 +26,7 @@ public class TransactionService {
 
     private final TransactionRepository transactionRepository;
     private final CoreBankingClient coreBankingClient;
+    private final DisputeAiService disputeAiService;
 
     @Transactional
     public TransactionResponse createTransaction(TransactionRequest request) {
@@ -31,7 +34,6 @@ public class TransactionService {
         return saveTransactionWithRef(request, ref);
     }
 
-    // Helper method to generate a TXN-ERR reference so we can test Circuit Breaker failures
     @Transactional
     public TransactionResponse createFailingTestTransaction(TransactionRequest request) {
         String ref = "TXN-ERR-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
@@ -67,19 +69,31 @@ public class TransactionService {
             throw new IllegalStateException("Only COMPLETED transactions can be disputed. Current status: " + transaction.getStatus());
         }
 
-        // Call external Core Banking API (protected by Resilience4j Circuit Breaker)
+        // 1. Check external Core Banking API (protected by Resilience4j Circuit Breaker)
         SettlementStatusResponse settlement = coreBankingClient.checkSettlement(transactionRef);
-        log.info("Core Banking reply for {} -> state: {}, networkRef: {}",
-                transactionRef, settlement.settlementState(), settlement.networkReference());
 
-        // If external bank server failed and fallback ran, move to UNDER_REVIEW instead of crashing
-        if ("UNKNOWN_DOWNSTREAM_UNAVAILABLE".equals(settlement.settlementState())) {
-            transaction.setStatus(TransactionStatus.UNDER_REVIEW);
-            transaction.setDisputeReason(request.reason() + " [Queued: Core Bank Offline]");
-        } else {
-            transaction.setStatus(TransactionStatus.DISPUTED);
-            transaction.setDisputeReason(request.reason() + " [Verified: " + settlement.networkReference() + "]");
-        }
+        // 2. Ask Spring AI + Groq to evaluate the dispute against bank policy rules
+        AiDisputeDecision aiDecision = disputeAiService.evaluateDispute(
+                transaction.getAccountNumber(),
+                transaction.getMerchantName(),
+                transaction.getAmount(),
+                request.reason(),
+                settlement.settlementState()
+        );
+        log.info("AI Verdict for {} -> decision: {}, rule: {}",
+                transactionRef, aiDecision.decision(), aiDecision.policyRuleUsed());
+
+        // 3. Map AI's structured decision to our database status
+        TransactionStatus finalStatus = switch (aiDecision.decision()) {
+            case "AUTO_REFUND" -> TransactionStatus.REFUNDED;
+            case "REJECT" -> TransactionStatus.REJECTED;
+            default -> TransactionStatus.UNDER_REVIEW;
+        };
+
+        transaction.setStatus(finalStatus);
+        transaction.setDisputeReason(
+                request.reason() + " | AI [" + aiDecision.decision() + " - " + aiDecision.policyRuleUsed() + "]: " + aiDecision.explanation()
+        );
 
         return mapToResponse(transactionRepository.save(transaction));
     }
