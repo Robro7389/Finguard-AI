@@ -45,4 +45,5 @@ public class CoreBankingWireMockConfig {
             wireMockServer.stop();
         }
     }
+
 }

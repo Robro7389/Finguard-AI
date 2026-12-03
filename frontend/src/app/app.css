@@ -4,12 +4,12 @@
   display: block;
   background: radial-gradient(circle at top left, #e0e7ff 0%, #f1f5f9 45%, #e2e8f0 100%);
   min-height: 100vh;
-  padding: 2.5rem 1rem;
 }
 
 .container {
-  max-width: 940px;
+  max-width: 960px;
   margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
   animation: pageFadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -52,6 +52,7 @@ h1 {
 
 .row {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
 }
 
@@ -99,13 +100,15 @@ input[type="text"],
 input[type="number"],
 input:not([type]) {
   width: 100%;
-  padding: 0.62rem 0.85rem;
+  min-width: 0;
+  height: 40px;
+  padding: 0.55rem 0.85rem;
   border: 1.5px solid #cbd5e1;
   border-radius: 10px;
   font-size: 0.9rem;
   background: #ffffff;
   box-sizing: border-box;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 input:focus {
@@ -115,7 +118,7 @@ input:focus {
 }
 
 .checkbox-wrap {
-  padding-bottom: 0.45rem;
+  padding-bottom: 0.55rem;
 }
 
 .checkbox-wrap label {
@@ -125,19 +128,26 @@ input:focus {
   cursor: pointer;
   font-weight: 500;
   user-select: none;
+  margin: 0;
 }
 
-/* Interactive Buttons */
+/* Interactive Buttons — Proper Sizing & No Text Clipping */
 button {
-  padding: 0.65rem 1.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 40px;
+  padding: 0 1.1rem;
   border: none;
   border-radius: 10px;
   font-weight: 600;
   cursor: pointer;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
+  line-height: 1;
   white-space: nowrap;
-  position: relative;
-  overflow: hidden;
+  flex-shrink: 0;
+  box-sizing: border-box;
   transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
   box-shadow 0.2s ease,
   background-color 0.2s ease,
@@ -153,7 +163,7 @@ button:active:not(:disabled) {
 }
 
 button:disabled {
-  opacity: 0.7;
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
@@ -176,6 +186,16 @@ button:disabled {
   background: #cbd5e1;
 }
 
+.btn-approve {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+}
+
+.btn-approve:hover:not(:disabled) {
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+}
+
 .btn-danger {
   background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
   color: #fff;
@@ -184,12 +204,6 @@ button:disabled {
 
 .btn-danger:hover:not(:disabled) {
   box-shadow: 0 6px 18px rgba(220, 38, 38, 0.35);
-}
-
-/* Pulse Animation While AI Evaluates Dispute */
-.btn-danger:disabled {
-  background: linear-gradient(135deg, #6366f1 0%, #2563eb 100%);
-  animation: aiThinkingPulse 1.4s infinite ease-in-out;
 }
 
 /* Alert Banner Slide-Down */
@@ -278,13 +292,14 @@ button:disabled {
   color: #0f172a;
 }
 
-/* Status Badges with Smooth Color & Pop Transitions */
+/* Status Badges */
 .badge {
   padding: 4px 12px;
   border-radius: 999px;
   font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.03em;
+  white-space: nowrap;
   transition: background-color 0.35s ease, color 0.35s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
   animation: badgePop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -294,7 +309,8 @@ button:disabled {
   color: #334155;
 }
 
-.badge.REFUNDED {
+.badge.REFUNDED,
+.badge.RESOLVED {
   background: #dcfce7;
   color: #166534;
   box-shadow: 0 0 0 1px rgba(22, 101, 52, 0.15);
@@ -312,12 +328,20 @@ button:disabled {
   box-shadow: 0 0 0 1px rgba(153, 27, 27, 0.15);
 }
 
-/* Dispute Input Bar */
+/* Dispute & Analyst Action Input Bar */
 .dispute-bar {
   display: flex;
-  gap: 0.6rem;
+  align-items: center;
+  gap: 0.65rem;
   margin-top: 0.95rem;
   animation: slideDownFade 0.25s ease forwards;
+}
+
+.dispute-bar input,
+.row input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 140px;
 }
 
 /* AI Verdict Box Reveal */
@@ -344,88 +368,35 @@ button:disabled {
   line-height: 1.45;
 }
 
+/* Analyst Resolution Note Box */
+.analyst-verdict {
+  margin-top: 0.65rem;
+  background: linear-gradient(to right, #ecfdf5, #f8fafc);
+  border-left: 4px solid #10b981;
+  padding: 0.75rem 0.95rem;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  animation: verdictReveal 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.analyst-verdict strong {
+  color: #047857;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.analyst-verdict p {
+  margin: 0.3rem 0 0;
+  color: #065f46;
+  line-height: 1.45;
+}
+
 .empty {
   color: #64748b;
   text-align: center;
   padding: 2rem 0;
   animation: pageFadeIn 0.4s ease;
-}
-
-/* Keyframes */
-@keyframes pageFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes cardSlideIn {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes slideDownFade {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes verdictReveal {
-  from {
-    opacity: 0;
-    transform: translateX(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes badgePop {
-  0% {
-    transform: scale(0.85);
-  }
-  65% {
-    transform: scale(1.06);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes aiThinkingPulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.45);
-    opacity: 0.9;
-  }
-  50% {
-    box-shadow: 0 0 0 8px rgba(99, 102, 241, 0);
-    opacity: 1;
-  }
-}
-
-@media (max-width: 700px) {
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
-  .dispute-bar {
-    flex-direction: column;
-  }
 }
 
 /* Locks and blurs background dashboard when unauthenticated */
@@ -492,7 +463,8 @@ button:disabled {
 }
 
 .role-pills button {
-  padding: 0.45rem;
+  height: 34px;
+  padding: 0 0.75rem;
   border: none;
   border-radius: 8px;
   background: transparent;
@@ -501,6 +473,10 @@ button:disabled {
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
+}
+
+.role-pills button:hover:not(:disabled) {
+  transform: none;
 }
 
 .role-pills button.active {
@@ -524,6 +500,7 @@ button:disabled {
 }
 
 .auth-form input {
+  height: 42px;
   padding: 0.65rem 0.85rem;
   border-radius: 8px;
   border: 1px solid #334155;
@@ -536,6 +513,7 @@ button:disabled {
 
 .auth-form input:focus {
   border-color: #38bdf8;
+  box-shadow: none;
 }
 
 .auth-error {
@@ -549,8 +527,10 @@ button:disabled {
 }
 
 .auth-submit {
+  width: 100%;
+  height: 42px;
   margin-top: 0.4rem;
-  padding: 0.72rem;
+  padding: 0 1rem;
   border: none;
   border-radius: 10px;
   background: linear-gradient(135deg, #2563eb, #4f46e5);
@@ -627,7 +607,8 @@ button:disabled {
 }
 
 .logout-btn {
-  padding: 0.35rem 0.8rem;
+  height: 32px;
+  padding: 0 0.85rem;
   border-radius: 8px;
   border: 1px solid #334155;
   background: #1e293b;
@@ -639,6 +620,34 @@ button:disabled {
 
 .logout-btn:hover {
   background: #334155;
+  transform: none;
+}
+
+/* Keyframes */
+@keyframes pageFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes cardSlideIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes slideDownFade {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes verdictReveal {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes badgePop {
+  0% { transform: scale(0.85); }
+  65% { transform: scale(1.06); }
+  100% { transform: scale(1); }
 }
 
 @keyframes fadeInBackdrop {
@@ -668,4 +677,19 @@ button:disabled {
 @keyframes pulseRing {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.45; transform: scale(1.3); }
+}
+
+@media (max-width: 768px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .dispute-bar {
+    flex-wrap: wrap;
+  }
+  .dispute-bar input {
+    flex: 1 1 100%;
+  }
+  .dispute-bar button {
+    flex: 1 1 auto;
+  }
 }

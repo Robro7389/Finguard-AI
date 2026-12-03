@@ -11,5 +11,6 @@ public record TransactionResponse(
         BigDecimal amount,
         TransactionStatus status,
         String disputeReason,
+        String analystNotes,
         LocalDateTime createdAt
 ) {}

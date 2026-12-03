@@ -3,27 +3,27 @@
   <div class="auth-backdrop">
     <div class="auth-modal">
       <div class="auth-logo">FinGuard AI</div>
-      <p class="auth-subtitle">Autonomous Dispute & Fraud Triage Portal</p>
+      <p class="auth-subtitle">Autonomous Dispute &amp; Fraud Triage Portal</p>
 
       <div class="role-pills">
-        <button
-          type="button"
-          [class.active]="loginUsername === 'analyst'"
-          (click)="selectDemoRole('analyst')">
-          Fraud Analyst
-        </button>
         <button
           type="button"
           [class.active]="loginUsername === 'customer'"
           (click)="selectDemoRole('customer')">
           Customer
         </button>
+        <button
+          type="button"
+          [class.active]="loginUsername === 'analyst'"
+          (click)="selectDemoRole('analyst')">
+          Fraud Analyst
+        </button>
       </div>
 
       <form (ngSubmit)="onLogin()" class="auth-form">
         <label>
           <span>Username</span>
-          <input [(ngModel)]="loginUsername" name="username" placeholder="analyst or customer" required />
+          <input [(ngModel)]="loginUsername" name="username" placeholder="customer or analyst" required />
         </label>
 
         <label>
@@ -60,100 +60,173 @@
   </div>
 }
 
-<!-- Wrap your existing dashboard content in a div that blurs when logged out -->
-<div [class.dashboard-locked]="!authService.currentUser()">
-  <!-- KEEP YOUR EXISTING DASHBOARD HTML HERE -->
-</div>
-
-<div class="container">
+<!-- 4. Main Role-Separated Dashboard -->
+<div class="container" [class.dashboard-locked]="!authService.currentUser()">
   <header class="header">
     <div>
       <h1>FinGuard AI</h1>
       <p class="subtitle">Spring Boot 4 + WireMock + Resilience4j + Spring AI (RAG &amp; &#64;Tool Calling)</p>
     </div>
-    <div class="account-box">
-      <label>Active Account</label>
-      <div class="row">
-        <input [(ngModel)]="accountNumber" placeholder="12-digit account" />
-        <button class="btn-secondary" (click)="loadTransactions()">Load</button>
+
+    @if (!isAnalyst()) {
+      <div class="account-box">
+        <label>Active Account</label>
+        <div class="row">
+          <input [(ngModel)]="accountNumber" placeholder="12-digit account" />
+          <button class="btn-secondary" (click)="loadTransactions()">Load</button>
+        </div>
       </div>
-    </div>
+    } @else {
+      <button class="btn-secondary" (click)="loadEscalatedDisputes()">Refresh Escalation Queue</button>
+    }
   </header>
 
   @if (errorMessage()) {
     <div class="alert">{{ errorMessage() }}</div>
   }
 
-  <section class="card">
-    <h2>1. Simulate Card Transaction</h2>
-    <div class="form-grid">
-      <div>
-        <label>Merchant</label>
-        <input [(ngModel)]="merchantName" placeholder="e.g. Zomato, Apple Store" />
-      </div>
-      <div>
-        <label>Amount (INR)</label>
-        <input type="number" [(ngModel)]="amount" />
-      </div>
-      <div class="checkbox-wrap">
-        <label>
-          <input type="checkbox" [(ngModel)]="simulateError" />
-          Simulate Core Bank 503 (<code>TXN-ERR</code>)
-        </label>
-      </div>
-      <div>
-        <button class="btn-primary" [disabled]="loading()" (click)="createTransaction()">
-          {{ loading() ? 'Creating...' : '+ Add Transaction' }}
-        </button>
-      </div>
-    </div>
-  </section>
+  @if (isAnalyst()) {
+    <!-- ==================== FRAUD ANALYST WORKBENCH ==================== -->
+    <section class="card">
+      <h2>Escalated Dispute Triage Workbench ({{ escalatedDisputes().length }})</h2>
 
-  <section class="card">
-    <h2>2. Account Ledger &amp; Live AI Dispute Engine ({{ transactions().length }})</h2>
-    @if (transactions().length === 0) {
-      <p class="empty">No transactions found for this account yet. Add one above!</p>
-    } @else {
-      <div class="tx-list">
-        @for (tx of transactions(); track tx.transactionRef) {
-          <div class="tx-item">
-            <div class="tx-top">
-              <div>
-                <span class="ref">{{ tx.transactionRef }}</span>
-                <strong class="merchant">{{ tx.merchantName }}</strong>
-                <span class="date">{{ tx.createdAt | date:'short' }}</span>
+      @if (escalatedDisputes().length === 0) {
+        <p class="empty">No escalated or reviewed disputes in the queue right now.</p>
+      } @else {
+        <div class="tx-list">
+          @for (tx of escalatedDisputes(); track tx.transactionRef) {
+            <div class="tx-item">
+              <div class="tx-top">
+                <div>
+                  <span class="ref">{{ tx.transactionRef }}</span>
+                  <strong class="merchant">{{ tx.merchantName }}</strong>
+                  <span class="date">Acct: {{ tx.accountNumber }} · {{ tx.createdAt | date:'short' }}</span>
+                </div>
+                <div class="right">
+                  <span class="amount">{{ tx.amount | currency:'INR':'symbol':'1.2-2' }}</span>
+                  <span class="badge" [class]="tx.status">{{ tx.status }}</span>
+                </div>
               </div>
-              <div class="right">
-                <span class="amount">{{ tx.amount | currency:'INR':'symbol':'1.2-2' }}</span>
-                <span class="badge" [class]="tx.status">{{ tx.status }}</span>
-              </div>
+
+              @if (tx.disputeReason) {
+                <div class="ai-verdict">
+                  <strong>Customer Claim &amp; AI Policy Audit:</strong>
+                  <p>{{ tx.disputeReason }}</p>
+                </div>
+              }
+
+              @if (tx.status === 'UNDER_REVIEW') {
+                <div class="dispute-bar">
+                  <input
+                    [(ngModel)]="analystNotesMap[tx.transactionRef]"
+                    placeholder="Enter analyst investigation notes (default: Verified duplicate charge)"
+                  />
+                  <button
+                    class="btn-approve"
+                    [disabled]="resolvingRef() === tx.transactionRef"
+                    (click)="handleAnalystDecision(tx, 'RESOLVED')"
+                  >
+                    {{ resolvingRef() === tx.transactionRef ? 'Saving...' : 'Approve Refund' }}
+                  </button>
+                  <button
+                    class="btn-danger"
+                    [disabled]="resolvingRef() === tx.transactionRef"
+                    (click)="handleAnalystDecision(tx, 'REJECTED')"
+                  >
+                    Reject Dispute
+                  </button>
+                </div>
+              } @else {
+                <div class="analyst-verdict">
+                  <strong>Analyst Resolution Note:</strong>
+                  <p>{{ tx.analystNotes || 'Handled automatically by AI Policy' }}</p>
+                </div>
+              }
             </div>
-
-            @if (tx.status === 'COMPLETED') {
-              <div class="dispute-bar">
-                <input
-                  [(ngModel)]="disputeReasons[tx.transactionRef]"
-                  placeholder="Enter dispute reason (default: Charged twice for the same order)"
-                />
-                <button
-                  class="btn-danger"
-                  [disabled]="disputingRef() === tx.transactionRef"
-                  (click)="submitDispute(tx)"
-                >
-                  {{ disputingRef() === tx.transactionRef ? 'AI Evaluating...' : 'Raise AI Dispute' }}
-                </button>
-              </div>
-            }
-
-            @if (tx.disputeReason) {
-              <div class="ai-verdict">
-                <strong>AI Verdict &amp; Policy Audit:</strong>
-                <p>{{ tx.disputeReason }}</p>
-              </div>
-            }
-          </div>
-        }
+          }
+        </div>
+      }
+    </section>
+  } @else {
+    <!-- ==================== CUSTOMER PORTAL ==================== -->
+    <section class="card">
+      <h2>1. Simulate Card Transaction</h2>
+      <div class="form-grid">
+        <div>
+          <label>Merchant</label>
+          <input [(ngModel)]="merchantName" placeholder="e.g. Zomato, Apple Store" />
+        </div>
+        <div>
+          <label>Amount (INR)</label>
+          <input type="number" [(ngModel)]="amount" />
+        </div>
+        <div class="checkbox-wrap">
+          <label>
+            <input type="checkbox" [(ngModel)]="simulateError" />
+            Simulate Core Bank 503 (<code>TXN-ERR</code>)
+          </label>
+        </div>
+        <div>
+          <button class="btn-primary" [disabled]="loading()" (click)="createTransaction()">
+            {{ loading() ? 'Creating...' : '+ Add Transaction' }}
+          </button>
+        </div>
       </div>
-    }
-  </section>
+    </section>
+
+    <section class="card">
+      <h2>2. Account Ledger &amp; Live AI Dispute Engine ({{ transactions().length }})</h2>
+      @if (transactions().length === 0) {
+        <p class="empty">No transactions found for this account yet. Add one above!</p>
+      } @else {
+        <div class="tx-list">
+          @for (tx of transactions(); track tx.transactionRef) {
+            <div class="tx-item">
+              <div class="tx-top">
+                <div>
+                  <span class="ref">{{ tx.transactionRef }}</span>
+                  <strong class="merchant">{{ tx.merchantName }}</strong>
+                  <span class="date">{{ tx.createdAt | date:'short' }}</span>
+                </div>
+                <div class="right">
+                  <span class="amount">{{ tx.amount | currency:'INR':'symbol':'1.2-2' }}</span>
+                  <span class="badge" [class]="tx.status">{{ tx.status }}</span>
+                </div>
+              </div>
+
+              @if (tx.status === 'COMPLETED') {
+                <div class="dispute-bar">
+                  <input
+                    [(ngModel)]="disputeReasons[tx.transactionRef]"
+                    placeholder="Describe why you are disputing this charge..."
+                  />
+                  <button
+                    class="btn-danger"
+                    [disabled]="disputingRef() === tx.transactionRef || !disputeReasons[tx.transactionRef]?.trim()"
+                    (click)="submitDispute(tx)"
+                  >
+                    {{ disputingRef() === tx.transactionRef ? 'AI Evaluating...' : 'Raise AI Dispute' }}
+                  </button>
+                </div>
+              }
+
+              @if (tx.disputeReason) {
+                <div class="ai-verdict">
+                  <strong>AI Verdict &amp; Policy Audit:</strong>
+                  <p>{{ tx.disputeReason }}</p>
+                </div>
+              }
+
+              @if (tx.analystNotes) {
+                <div class="analyst-verdict">
+                  <strong>Fraud Analyst Decision Note:</strong>
+                  <p>{{ tx.analystNotes }}</p>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+    </section>
+  }
 </div>

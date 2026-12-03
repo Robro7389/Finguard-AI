@@ -1,6 +1,7 @@
 package com.ronak.finguard_ai.controller;
 
 import com.ronak.finguard_ai.dto.DisputeRequest;
+import com.ronak.finguard_ai.dto.ResolutionRequest;
 import com.ronak.finguard_ai.dto.TransactionRequest;
 import com.ronak.finguard_ai.dto.TransactionResponse;
 import com.ronak.finguard_ai.service.TransactionService;
@@ -41,5 +42,17 @@ public class TransactionController {
     public ResponseEntity<TransactionResponse> createFailingTestTransaction(@Valid @RequestBody TransactionRequest request) {
         TransactionResponse response = transactionService.createFailingTestTransaction(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/escalated")
+    public ResponseEntity<List<TransactionResponse>> getEscalatedDisputes() {
+        return ResponseEntity.ok(transactionService.getEscalatedDisputes());
+    }
+
+    @PutMapping("/{transactionRef}/resolve")
+    public ResponseEntity<TransactionResponse> resolveDispute(
+            @PathVariable String transactionRef,
+            @Valid @RequestBody ResolutionRequest request) {
+        return ResponseEntity.ok(transactionService.resolveDispute(transactionRef, request));
     }
 }

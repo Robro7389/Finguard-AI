@@ -1,10 +1,10 @@
 package com.ronak.finguard_ai.security;
 
-
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -70,6 +70,13 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**").permitAll()
+                        // Fraud Analyst-only endpoints (Queue + Resolution)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/transactions/escalated").hasRole("ANALYST")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/transactions/*/resolve").hasRole("ANALYST")
+                        // Customer-only endpoints (Create Transactions + Raise Disputes)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/transactions/**").hasRole("CUSTOMER")
+                        // Shared read endpoint for account history
+                        .requestMatchers(HttpMethod.GET, "/api/v1/transactions/account/**").hasAnyRole("CUSTOMER", "ANALYST")
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())

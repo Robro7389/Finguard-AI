@@ -5,5 +5,6 @@ public enum TransactionStatus {
     DISPUTED,
     UNDER_REVIEW,
     REFUNDED,
+    RESOLVED,
     REJECTED
 }

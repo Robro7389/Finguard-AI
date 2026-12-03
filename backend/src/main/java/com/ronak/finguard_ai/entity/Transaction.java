@@ -40,6 +40,9 @@ public class Transaction {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(length = 1000)
+    private String analystNotes;
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();

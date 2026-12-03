@@ -5,6 +5,7 @@ import com.ronak.finguard_ai.ai.DisputeAiService;
 import com.ronak.finguard_ai.client.CoreBankingClient;
 import com.ronak.finguard_ai.client.SettlementStatusResponse;
 import com.ronak.finguard_ai.dto.DisputeRequest;
+import com.ronak.finguard_ai.dto.ResolutionRequest;
 import com.ronak.finguard_ai.dto.TransactionRequest;
 import com.ronak.finguard_ai.dto.TransactionResponse;
 import com.ronak.finguard_ai.entity.Transaction;
@@ -59,6 +60,32 @@ public class TransactionService {
                 .map(this::mapToResponse)
                 .toList();
     }
+    @Transactional(readOnly = true)
+    public List<TransactionResponse> getEscalatedDisputes() {
+        List<TransactionStatus> queueStatuses = List.of(
+                TransactionStatus.UNDER_REVIEW,
+                TransactionStatus.RESOLVED,
+                TransactionStatus.REJECTED
+        );
+        return transactionRepository.findByStatusInOrderByCreatedAtDesc(queueStatuses)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    @Transactional
+    public TransactionResponse resolveDispute(String transactionRef, ResolutionRequest request) {
+        Transaction tx = transactionRepository.findByTransactionRef(transactionRef)
+                .orElseThrow(() -> new ResourceNotFoundException("Transaction not found: " + transactionRef));
+
+        if (tx.getStatus() != TransactionStatus.UNDER_REVIEW) {
+            throw new IllegalStateException("Only UNDER_REVIEW disputes can be resolved by an analyst. Current status: " + tx.getStatus());
+        }
+
+        tx.setStatus(TransactionStatus.valueOf(request.decision()));
+        tx.setAnalystNotes(request.analystNotes());
+        return mapToResponse(transactionRepository.save(tx));
+    }
 
     @Transactional
     public TransactionResponse raiseDispute(String transactionRef, DisputeRequest request) {
@@ -106,6 +133,7 @@ public class TransactionService {
                 tx.getAmount(),
                 tx.getStatus(),
                 tx.getDisputeReason(),
+                tx.getAnalystNotes(),
                 tx.getCreatedAt()
         );
     }

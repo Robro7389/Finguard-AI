@@ -3,12 +3,13 @@ export interface Transaction {
   accountNumber: string;
   merchantName: string;
   amount: number;
-  status: 'COMPLETED' | 'DISPUTED' | 'REFUNDED' | 'UNDER_REVIEW' | 'REJECTED';
-  disputeReason: string | null;
+  status: 'COMPLETED' | 'UNDER_REVIEW' | 'REFUNDED' | 'RESOLVED' | 'REJECTED';
+  disputeReason?: string;
+  analystNotes?: string;
   createdAt: string;
 }
 
-export interface CreateTransactionPayload {
+export interface TransactionRequest {
   accountNumber: string;
   merchantName: string;
   amount: number;

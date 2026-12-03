@@ -16,26 +16,39 @@ export class App implements OnInit {
   private txService = inject(TransactionService);
   authService = inject(AuthService);
 
-  loginUsername = 'analyst';
+  // Auth state
+  loginUsername = 'customer';
   loginPassword = 'pass123';
   loginError = signal('');
   authToast = signal<string | null>(null);
 
+  // Customer state
   accountNumber = '123456789012';
   merchantName = 'Zomato';
   amount = 300;
   simulateError = false;
-
   transactions = signal<Transaction[]>([]);
   loading = signal(false);
   disputingRef = signal<string | null>(null);
   disputeReasons: Record<string, string> = {};
+
+  // Analyst workbench state
+  escalatedDisputes = signal<Transaction[]>([]);
+  analystNotesMap: Record<string, string> = {};
+  resolvingRef = signal<string | null>(null);
+
+  // Shared error state
   errorMessage = signal<string | null>(null);
 
   ngOnInit(): void {
     if (this.authService.getToken()) {
-      this.loadTransactions();
+      this.loadRoleWorkspace();
     }
+  }
+
+  isAnalyst(): boolean {
+    const role = (this.authService.currentUser()?.role || '').toUpperCase();
+    return role === 'ROLE_ANALYST' || role === 'ANALYST';
   }
 
   selectDemoRole(role: 'analyst' | 'customer'): void {
@@ -51,7 +64,7 @@ export class App implements OnInit {
         const cleanRole = res.role.replace('ROLE_', '');
         this.authToast.set(`Logged in as ${res.username} (${cleanRole})`);
         setTimeout(() => this.authToast.set(null), 3500);
-        this.loadTransactions();
+        this.loadRoleWorkspace();
       },
       error: () => this.loginError.set('Invalid username or password'),
     });
@@ -60,10 +73,20 @@ export class App implements OnInit {
   onLogout(): void {
     this.authService.logout();
     this.transactions.set([]);
+    this.escalatedDisputes.set([]);
     this.errorMessage.set(null);
     this.authToast.set(null);
   }
 
+  loadRoleWorkspace(): void {
+    if (this.isAnalyst()) {
+      this.loadEscalatedDisputes();
+    } else {
+      this.loadTransactions();
+    }
+  }
+
+  // --- Customer Methods ---
   loadTransactions(): void {
     if (!this.accountNumber.trim()) return;
     this.errorMessage.set(null);
@@ -100,7 +123,7 @@ export class App implements OnInit {
           this.loading.set(false);
           this.errorMessage.set(
             err.status === 403
-              ? 'Session expired. Please log in again.'
+              ? 'Only customers can create transactions.'
               : err?.error?.error || 'Failed to create transaction.',
           );
         },
@@ -108,8 +131,12 @@ export class App implements OnInit {
   }
 
   submitDispute(tx: Transaction): void {
-    const reason =
-      (this.disputeReasons[tx.transactionRef] || '').trim() || 'Charged twice for the same order';
+    const reason = (this.disputeReasons[tx.transactionRef] || '').trim();
+    if (!reason) {
+      this.errorMessage.set('Please enter a dispute reason before submitting.');
+      return;
+    }
+
     this.disputingRef.set(tx.transactionRef);
     this.errorMessage.set(null);
 
@@ -121,10 +148,47 @@ export class App implements OnInit {
       error: (err) => {
         this.disputingRef.set(null);
         this.errorMessage.set(
-          err.status === 403
-            ? 'Session expired. Please log in again.'
-            : err?.error?.error || 'Dispute request failed.',
+          err.status === 403 && this.isAnalyst()
+            ? 'Only customers can raise disputes.'
+            : err?.error?.message || err?.error?.error || 'Dispute request failed.',
         );
+      },
+    });
+  }
+
+  // --- Analyst Methods ---
+  loadEscalatedDisputes(): void {
+    this.errorMessage.set(null);
+    this.txService.getEscalatedDisputes().subscribe({
+      next: (data) => this.escalatedDisputes.set(data),
+      error: (err) => {
+        if (err.status === 401 || err.status === 403) {
+          this.onLogout();
+        } else {
+          this.errorMessage.set('Failed to load escalated dispute queue.');
+        }
+      },
+    });
+  }
+
+  handleAnalystDecision(tx: Transaction, decision: 'RESOLVED' | 'REJECTED'): void {
+    const notes =
+      (this.analystNotesMap[tx.transactionRef] || '').trim() ||
+      (decision === 'RESOLVED'
+        ? 'Verified duplicate charge — manual refund approved.'
+        : 'Policy criteria not met — dispute rejected.');
+
+    this.resolvingRef.set(tx.transactionRef);
+    this.errorMessage.set(null);
+
+    this.txService.resolveDispute(tx.transactionRef, decision, notes).subscribe({
+      next: () => {
+        this.resolvingRef.set(null);
+        this.loadEscalatedDisputes();
+      },
+      error: (err) => {
+        this.resolvingRef.set(null);
+        this.errorMessage.set(err?.error?.error || 'Failed to submit analyst resolution.');
       },
     });
   }

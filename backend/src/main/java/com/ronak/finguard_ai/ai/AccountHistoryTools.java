@@ -24,7 +24,8 @@ public class AccountHistoryTools {
                 .stream()
                 .filter(tx -> tx.getStatus() == TransactionStatus.DISPUTED
                         || tx.getStatus() == TransactionStatus.REFUNDED
-                        || tx.getStatus() == TransactionStatus.UNDER_REVIEW)
+                        || tx.getStatus() == TransactionStatus.UNDER_REVIEW
+                        || tx.getStatus() == TransactionStatus.RESOLVED)
                 .count();
     }
 }
