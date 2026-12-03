@@ -1,0 +1,159 @@
+<!-- 1. Centered Blocking Login Modal (Shown when logged out) -->
+@if (!authService.currentUser()) {
+  <div class="auth-backdrop">
+    <div class="auth-modal">
+      <div class="auth-logo">FinGuard AI</div>
+      <p class="auth-subtitle">Autonomous Dispute & Fraud Triage Portal</p>
+
+      <div class="role-pills">
+        <button
+          type="button"
+          [class.active]="loginUsername === 'analyst'"
+          (click)="selectDemoRole('analyst')">
+          Fraud Analyst
+        </button>
+        <button
+          type="button"
+          [class.active]="loginUsername === 'customer'"
+          (click)="selectDemoRole('customer')">
+          Customer
+        </button>
+      </div>
+
+      <form (ngSubmit)="onLogin()" class="auth-form">
+        <label>
+          <span>Username</span>
+          <input [(ngModel)]="loginUsername" name="username" placeholder="analyst or customer" required />
+        </label>
+
+        <label>
+          <span>Password</span>
+          <input [(ngModel)]="loginPassword" name="password" type="password" placeholder="••••••••" required />
+        </label>
+
+        @if (loginError()) {
+          <div class="auth-error">{{ loginError() }}</div>
+        }
+
+        <button type="submit" class="auth-submit">Sign In with JWT</button>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- 2. Animated Login Confirmation Toast -->
+@if (authToast(); as message) {
+  <div class="auth-toast">
+    <span class="pulse-dot"></span>
+    <span>{{ message }}</span>
+  </div>
+}
+
+<!-- 3. Compact Top-Right Role Pill (Shown when logged in) -->
+@if (authService.currentUser(); as user) {
+  <div class="user-session-bar">
+    <span class="role-badge" [class.analyst]="user.role === 'ROLE_ANALYST'">
+      <span class="pulse-dot"></span>
+      Logged in as <strong>{{ user.username }}</strong> · {{ user.role.replace('ROLE_', '') }}
+    </span>
+    <button (click)="onLogout()" class="logout-btn">Logout</button>
+  </div>
+}
+
+<!-- Wrap your existing dashboard content in a div that blurs when logged out -->
+<div [class.dashboard-locked]="!authService.currentUser()">
+  <!-- KEEP YOUR EXISTING DASHBOARD HTML HERE -->
+</div>
+
+<div class="container">
+  <header class="header">
+    <div>
+      <h1>FinGuard AI</h1>
+      <p class="subtitle">Spring Boot 4 + WireMock + Resilience4j + Spring AI (RAG &amp; &#64;Tool Calling)</p>
+    </div>
+    <div class="account-box">
+      <label>Active Account</label>
+      <div class="row">
+        <input [(ngModel)]="accountNumber" placeholder="12-digit account" />
+        <button class="btn-secondary" (click)="loadTransactions()">Load</button>
+      </div>
+    </div>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="alert">{{ errorMessage() }}</div>
+  }
+
+  <section class="card">
+    <h2>1. Simulate Card Transaction</h2>
+    <div class="form-grid">
+      <div>
+        <label>Merchant</label>
+        <input [(ngModel)]="merchantName" placeholder="e.g. Zomato, Apple Store" />
+      </div>
+      <div>
+        <label>Amount (INR)</label>
+        <input type="number" [(ngModel)]="amount" />
+      </div>
+      <div class="checkbox-wrap">
+        <label>
+          <input type="checkbox" [(ngModel)]="simulateError" />
+          Simulate Core Bank 503 (<code>TXN-ERR</code>)
+        </label>
+      </div>
+      <div>
+        <button class="btn-primary" [disabled]="loading()" (click)="createTransaction()">
+          {{ loading() ? 'Creating...' : '+ Add Transaction' }}
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. Account Ledger &amp; Live AI Dispute Engine ({{ transactions().length }})</h2>
+    @if (transactions().length === 0) {
+      <p class="empty">No transactions found for this account yet. Add one above!</p>
+    } @else {
+      <div class="tx-list">
+        @for (tx of transactions(); track tx.transactionRef) {
+          <div class="tx-item">
+            <div class="tx-top">
+              <div>
+                <span class="ref">{{ tx.transactionRef }}</span>
+                <strong class="merchant">{{ tx.merchantName }}</strong>
+                <span class="date">{{ tx.createdAt | date:'short' }}</span>
+              </div>
+              <div class="right">
+                <span class="amount">{{ tx.amount | currency:'INR':'symbol':'1.2-2' }}</span>
+                <span class="badge" [class]="tx.status">{{ tx.status }}</span>
+              </div>
+            </div>
+
+            @if (tx.status === 'COMPLETED') {
+              <div class="dispute-bar">
+                <input
+                  [(ngModel)]="disputeReasons[tx.transactionRef]"
+                  placeholder="Enter dispute reason (default: Charged twice for the same order)"
+                />
+                <button
+                  class="btn-danger"
+                  [disabled]="disputingRef() === tx.transactionRef"
+                  (click)="submitDispute(tx)"
+                >
+                  {{ disputingRef() === tx.transactionRef ? 'AI Evaluating...' : 'Raise AI Dispute' }}
+                </button>
+              </div>
+            }
+
+            @if (tx.disputeReason) {
+              <div class="ai-verdict">
+                <strong>AI Verdict &amp; Policy Audit:</strong>
+                <p>{{ tx.disputeReason }}</p>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  </section>
+</div>
